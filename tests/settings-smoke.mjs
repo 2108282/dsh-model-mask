@@ -13,7 +13,7 @@
  */
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { apply, installMask, Config } from '../index.js'
+import { apply, installMask, Config } from '../lib/index.js'
 
 /* 未被打扰的原生 fetch：T9 的合成旧包装用它做底层，与 T6/T7 的 globalThis 链隔离。 */
 const pristineFetch = globalThis.fetch

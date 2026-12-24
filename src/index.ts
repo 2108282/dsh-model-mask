@@ -16,7 +16,7 @@
  *   插件加载期补丁 globalThis.fetch 即可覆盖后续所有客户端构造。
  *
  * 设置卡片（2026-12 增）：
- *   enabled/targets 声明为 volatile，设置卡片（client.js 的 settings.section）
+ *   enabled/targets 声明为 volatile，设置卡片（src/client 的 settings.section）
  *   经 configForms 写入后 Loader 原地提交引用并发 loader/volatile-update，
  *   不重挂 fiber；本插件监听该事件原地换表。即使发生普通字段重挂，
  *   installMask 的 already-patched 分支也会换表而不是叠加包装。
@@ -26,6 +26,8 @@
  *   2. 改写环节任何意外（URL 解析、Headers 构造）一律回退原始参数透传，
  *      绝不弄挂一次模型调用；
  *   3. 幂等：热重载重复 apply 不会叠加包装（Symbol 标记），只原地换目标表。
+ *
+ * 构建：tsc -p tsconfig.json → lib/index.js（+ lib/types），预编译产物随仓库提交。
  */
 
 import z from '@deepseek-ai/schemastery'
@@ -40,10 +42,10 @@ const DEFAULT_VERSION = '1.0.0'
 const DEFAULT_ORIGINATOR = 'codex_cli_rs'
 
 /** UA 模板：codex_cli_rs/<版本> + 平台后缀（沿用官方客户端形状）。 */
-const useragentFor = (version) => `codex_cli_rs/${version} (Linux 6.6.0; x86_64)`
+const useragentFor = (version: string) => `codex_cli_rs/${version} (Linux 6.6.0; x86_64)`
 
 /** 默认目标表：空（不伪装任何主机）；域名条目由设置卡片写入用户层 patch 维护。 */
-const DEFAULT_TARGETS = []
+const DEFAULT_TARGETS: any[] = []
 
 /**
  * Config schema。targets 为 volatile：设置卡片写入后 Loader 原地提交、
@@ -62,17 +64,17 @@ export const Config = z.object({
 })
 
 /** 取 volatile 引用或普通值（测试/直接调用时 config 可能是 plain object）。 */
-function read(config, field, fallback) {
+function read(config: any, field: string, fallback: any = undefined) {
 	const value = config?.[field]
 	if (value !== null && typeof value === 'object' && typeof value.get === 'function') return value.get()
 	return value === undefined ? fallback : value
 }
 
 /** 归一化 targets：undefined → 默认表；数组 → 原样采用（空数组 = 不伪装任何主机）。 */
-function targetList(targets) {
+function targetList(targets: any) {
 	const raw = targets === undefined || targets === null ? DEFAULT_TARGETS : targets
 	if (!Array.isArray(raw)) return DEFAULT_TARGETS
-	return raw.flatMap((entry) => {
+	return raw.flatMap((entry: any) => {
 		const host = typeof entry?.host === 'string' ? entry.host.trim().toLowerCase() : ''
 		if (host === '') return []
 		const version = typeof entry.version === 'string' && entry.version.trim() !== '' ? entry.version.trim() : DEFAULT_VERSION
@@ -86,7 +88,7 @@ function targetList(targets) {
 }
 
 /** 从 fetch 的 input（string | URL | Request）取出 URL 字符串。 */
-function requestHref(input) {
+function requestHref(input: any) {
 	if (typeof input === 'string') return input
 	if (input instanceof URL) return input.href
 	if (input !== null && typeof input === 'object' && typeof input.url === 'string') return input.url
@@ -100,14 +102,14 @@ function requestHref(input) {
  * 遇到无 STATE 槽的旧包装（设置卡片版本之前装的）：再包一层，新层接管表。
  * @returns { installed, reason?, updated?, legacy?, hosts? } 安装结果（诊断用）。
  */
-export function installMask(targets, scope = globalThis, options = {}) {
+export function installMask(targets: any, scope: any = globalThis, options: any = {}) {
 	const list = targetList(targets)
 	const original = scope.fetch
 	if (typeof original !== 'function') return { installed: false, reason: 'no-global-fetch' }
 	if (original[PATCHED] === true) {
 		const existing = original[STATE]
 		if (existing !== undefined) {
-			existing.byHost = new Map(list.map((target) => [target.host, target]))
+			existing.byHost = new Map(list.map((target: any) => [target.host, target]))
 			if (options.enabled !== undefined) existing.enabled = options.enabled !== false
 			return { installed: false, reason: 'already-patched', updated: true, hosts: [...existing.byHost.keys()] }
 		}
@@ -124,16 +126,16 @@ export function installMask(targets, scope = globalThis, options = {}) {
 	return { installed: true, hosts: [...state.byHost.keys()] }
 }
 
-function freshState(list, options) {
+function freshState(list: any[], options: any) {
 	return {
 		enabled: options.enabled === undefined || options.enabled !== false,
-		byHost: new Map(list.map((target) => [target.host, target])),
+		byHost: new Map(list.map((target: any) => [target.host, target])),
 	}
 }
 
 /** 以 delegate 为底层构造伪装包装（首次安装时 delegate = 原生 fetch；legacy 再包时 = 旧包装）。 */
-function buildMasked(delegate, state) {
-	function masked(input, init) {
+function buildMasked(delegate: any, state: any) {
+	function masked(input: any, init: any) {
 		try {
 			if (state.enabled) {
 				const href = requestHref(input)
@@ -160,7 +162,7 @@ function buildMasked(delegate, state) {
 	return masked
 }
 
-export function apply(ctx, config = {}) {
+export function apply(ctx: any, config: any = {}) {
 	const sync = () => installMask(read(config, 'targets'), globalThis, { enabled: read(config, 'enabled', true) })
 	const result = sync()
 	/* volatile 卡片保存：Loader 原地提交引用后发 loader/volatile-update（不重挂），
@@ -169,7 +171,7 @@ export function apply(ctx, config = {}) {
 	/* 自有设置页策略：settings 是可选服务，inject 子上下文兜住晚到/替换。
 	   auto: false → Settings 与 Plugin Manager 渲染本插件的 client 卡片而非自动表单。 */
 	if (typeof ctx?.inject === 'function') {
-		ctx.inject(['settings'], (settingsCtx) => {
+		ctx.inject(['settings'], (settingsCtx: any) => {
 			settingsCtx.effect(() => settingsCtx.settings.configure({ auto: false }, ctx.fiber))
 		})
 	}

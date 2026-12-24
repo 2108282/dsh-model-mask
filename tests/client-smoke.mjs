@@ -74,9 +74,9 @@ const ctx = {
 
 /* ---------- 加载 client.js 并执行 factory ---------- */
 globalThis.window = { __ModuleLoader__: { load(def) { globalThis.__clientDef = def } } }
-await import('../client.js')
+await import('../lib/client.js')
 const def = globalThis.__clientDef
-assert.equal(def.id, '@local/dsh-model-mask', '模块 id')
+assert.equal(def.id, 'dsh-model-mask', '模块 id')
 const half = def.factory((id) => {
 	assert.equal(id, 'react', '只允许 require react')
 	return React

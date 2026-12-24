@@ -35,7 +35,7 @@
 
 ```yaml
 - id: model-mask
-  name: '@local/dsh-model-mask'
+  name: 'dsh-model-mask'
   config:
     enabled: true
     targets:
@@ -76,18 +76,29 @@
   只有改动/删除旧表主机的头要等 **DSH 重启一次**（重启后链上只剩新包装）。
   回归见 `tests/settings-smoke.mjs`（T9）与 `tests/client-smoke.mjs`。
 
+## 构建（预编译 lib）
+
+`src/` 是 TypeScript 源码，`npm run build` 三步产出预编译 lib：tsc 编译 host 半 →
+`lib/index.js` + `lib/types/index.d.ts`；tsc 编译 client 半 → `.client-build/`；
+`scripts/build-client.mjs` 按 require 图拓扑排序内联、包上 `window.__ModuleLoader__.load`
+→ `lib/client.js`。**`lib/` 随仓库提交**（预编译产物），Loader 经 package.json exports
+解析（`.` → `lib/index.js`、`./client` → `lib/client.js`）。构建依赖全局 typescript
+（`/usr/local/lib/node_modules/typescript`）；client 侧 `noEmitOnError: false`，
+类型声明走 `src/client/runtime.d.ts` 本地声明，不需要 node_modules 里有真包。
+
 ## 依赖与解析
 
-`index.js` 导入 `@deepseek-ai/schemastery`（Config schema；settings 服务的
-`volatileForm` 依赖 schemastery 的 `meta.volatile`/`dict` 结构）。该包在 profile
-的 node_modules 中；插件目录内放符号链接 `node_modules/@deepseek-ai/schemastery`
-指向它，保证 Loader 无论保留符号链接路径还是 realpath 都能解析，本地
-`tests/settings-smoke.mjs` 冒烟测试也依赖它。
+`src/index.ts` 导入 `@deepseek-ai/schemastery`（Config schema；settings 服务的
+`volatileForm` 依赖 schemastery 的 `meta.volatile`/`dict` 结构）。该包随 DSH 安装
+与 profile 分发，故声明为 **peerDependency**（不随包安装、运行时由宿主解析）——
+云端 / 仓库安装不依赖任何本地路径。本机插件目录内另放符号链接
+`node_modules/@deepseek-ai/schemastery` 指向 profile 的副本，供构建期类型检查与
+`tests/settings-smoke.mjs` 冒烟测试解析（符号链接不入库，.gitignore 已排除）。
 
 ## 安装
 
-profile `package.json`：dependencies 加 `"@local/dsh-model-mask": "link:/root/workspaces/DSH项目维护/dsh-model-mask"`，
-`dsh.profile.bundles` 加 `"@local/dsh-model-mask"`，重启 DSH（`patchReload: startup`）。
+profile `package.json`：dependencies 加 `"dsh-model-mask": "link:/root/workspaces/DSH项目维护/dsh-model-mask"`，
+`dsh.profile.bundles` 加 `"dsh-model-mask"`，重启 DSH（`patchReload: startup`）。
 
 ## 配套：xc provider retryPolicy（第二层问题）
 

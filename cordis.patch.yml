@@ -4,6 +4,6 @@
 # targets 基线为空（不伪装）；域名条目由设置卡片写入用户层 patch。
 - insert:
     - id: model-mask
-      name: '@local/dsh-model-mask'
+      name: 'dsh-model-mask'
       config:
         enabled: true

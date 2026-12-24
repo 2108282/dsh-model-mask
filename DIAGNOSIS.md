@@ -13,7 +13,7 @@
 
 - `/v1/chat/completions` 整站停用（`chat_completions_disabled`）。
 - attribution UA 由 dsh-llm 在 config headers / waterfall 之后强写，配置层压不过。
-  - 修复：`@local/dsh-model-mask` 插件，fetch 出口按主机改写 UA+originator。
+  - 修复：`dsh-model-mask` 插件，fetch 出口按主机改写 UA+originator。
   - 已注册：profile package.json deps+bundles，pnpm install 完成，软链规范化。
   - 已验证：独立 e2e（mask-ok）、重启后 HELO 会话通过（session-e59c42a9，15:12）。
 
@@ -141,5 +141,5 @@ reasoning 项 = thinkingSignature JSON 原样。
 ## 回滚
 
 - 备份：`/root/.dsh/backups/xc-codex-mask-20261215T070247Z/`（原 package.json + pnpm-lock.yaml）
-- 或删 profile package.json 两处 `@local/dsh-model-mask` 条目再重启。
+- 或删 profile package.json 两处 `dsh-model-mask` 条目再重启。
 - retryPolicy：`/root/.dsh/backups/xc-retry-policy-20261215T075615Z/cordis.patch.yml` 覆盖回 profile。

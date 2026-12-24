@@ -4,7 +4,7 @@
  * 另验证：幂等（重复 install 不叠加）、非命中主机透传、Request 对象入参。
  * 运行：MASK_E2E_HOST=api.your-relay.com DSHA_XC_API_KEY=sk-... node tests/mask-e2e.mjs
  */
-import { apply, installMask } from '../index.js'
+import { apply, installMask } from '../lib/index.js'
 
 const KEY = process.env.DSHA_XC_API_KEY
 if (!KEY) { console.error('需要 DSHA_XC_API_KEY'); process.exit(2) }
