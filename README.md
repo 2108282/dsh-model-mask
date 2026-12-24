@@ -1,10 +1,9 @@
 # dsh-model-mask
 
-请求终端门禁伪装 —— 部分中转站的 `/v1/responses` 通道只放行最新官方编程客户端（`codex_cli_rs` ≥ 1.0.0），本插件在 fetch 出口按主机改写 UA 并补 originator，让 DSH 的请求通过门禁。
+请求终端门禁伪装
 
 ## 问题
 
-部分中转站的 `/v1/responses` 通道启用客户端校验，DSH 请求报：
 
 ```json
 {"error":{"code":"client_not_allowed","message":"本站 OpenAI 模型仅支持最新官方交互式编程客户端使用，请升级客户端至最新版本后重试","type":"permission_error"}}
