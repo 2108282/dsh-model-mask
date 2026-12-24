@@ -1,0 +1,6 @@
+{
+	"meta": {
+		"title": "Codex 门禁伪装",
+		"description": "按主机名在 fetch 出口改写 user-agent 并补 originator，让请求终端门禁（如中转站 /v1/responses 通道）放行 DSH 的请求。域名列表可在设置卡片中即时增删，保存即生效。"
+	}
+}

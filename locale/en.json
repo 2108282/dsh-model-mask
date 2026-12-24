@@ -1,0 +1,6 @@
+{
+	"meta": {
+		"title": "Codex client mask",
+		"description": "Rewrites user-agent and adds originator at the fetch exit per hostname, so relay request-client gates (such as the /v1/responses channel) let DSH requests through. The domain list is editable from the settings card and takes effect on save."
+	}
+}

@@ -1,0 +1,34 @@
+{
+  "name": "@local/dsh-model-mask",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "请求终端门禁伪装：部分中转站的 /v1/responses 通道只放行 codex_cli_rs >= 1.0.0 的官方编程客户端（deepseek-harness UA 在拒绝名单内，provider headers 压不过 attribution UA）。本插件在 fetch 出口对命中主机改写 user-agent 并补 originator，让 DSH 的 openai-responses 请求通过 client_not_allowed 门禁。域名列表为 volatile 配置，设置卡片即时增删、保存即生效。",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "README.md"
+  ],
+  "dependencies": {
+    "@deepseek-ai/schemastery": "link:/root/.dsh/profiles/web/node_modules/@deepseek-ai/schemastery"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  }
+}

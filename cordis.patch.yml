@@ -1,0 +1,9 @@
+# Codex 客户端门禁伪装：为命中主机的出口请求改写 Codex UA 并补 originator。
+# 门禁事实（2026-12 实测）：codex_cli_rs >= 1.0.0 放行（无上限）；
+# deepseek-harness UA 在拒绝名单内；chat/completions 整站停用。
+# targets 基线为空（不伪装）；域名条目由设置卡片写入用户层 patch。
+- insert:
+    - id: model-mask
+      name: '@local/dsh-model-mask'
+      config:
+        enabled: true
