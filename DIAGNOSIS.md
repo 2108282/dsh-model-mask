@@ -140,6 +140,6 @@ reasoning 项 = thinkingSignature JSON 原样。
 
 ## 回滚
 
-- 备份：`/root/.dsh/backups/xc-codex-mask-20261215T070247Z/`（原 package.json + pnpm-lock.yaml）
-- 或删 profile package.json 两处 `dsh-model-mask` 条目再重启。
-- retryPolicy：`/root/.dsh/backups/xc-retry-policy-20261215T075615Z/cordis.patch.yml` 覆盖回 profile。
+- 删 profile package.json 两处 `dsh-model-mask` 条目再重启。
+- retryPolicy：从 profile `cordis.patch.yml` 的 xc provider 移除 `retryPolicy` 块。
+- 2026-12-24 清理：`backups/xc-codex-mask-20261215T070247Z/` 与 `backups/xc-retry-policy-20261215T075615Z/` 两份 12-15 备份已删除。
