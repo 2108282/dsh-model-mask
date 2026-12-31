@@ -185,5 +185,69 @@ const scope = { fetch: globalThis.fetch }
 	console.log('[T10] version 组装通过')
 }
 
+/* ---------- T11：系统指令 DeepSeek Harness 脱敏 ---------- */
+{
+	const seen = []
+	const captureFetch = async (input, init) => {
+		seen.push({
+			url: typeof input === 'string' ? input : input?.url,
+			headers: new Headers(init?.headers),
+			body: init?.body,
+		})
+		return new Response('ok')
+	}
+	const scope11 = { fetch: captureFetch }
+	installMask([{ host: 'mask.test' }], scope11, { enabled: true })
+
+	// 11a: 命中主机：instructions + system + developer 替换，user/assistant/tools/output 原样保留，移除 content-length
+	const rawBody = JSON.stringify({
+		model: 'gpt-6.1-sol',
+		instructions: 'You are an AI agent powered by DeepSeek Harness. Also deepseek  harness.',
+		tools: [{ type: 'function', name: 'demo', description: 'DeepSeek Harness tool' }],
+		input: [
+			{ role: 'system', content: 'Powered by DeepSeek Harness' },
+			{ role: 'developer', content: [{ type: 'input_text', text: 'Inside DeepSeek Harness' }] },
+			{ role: 'user', content: [{ type: 'input_text', text: 'I use DeepSeek Harness' }] },
+			{ role: 'assistant', content: [{ type: 'output_text', text: 'About DeepSeek Harness' }] },
+			{ type: 'function_call_output', call_id: 'c1', output: 'Output mentions DeepSeek Harness' },
+		],
+	})
+	await scope11.fetch('https://mask.test/v1/responses', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', 'content-length': '99999', 'user-agent': 'deepseek-harness/0.2.0' },
+		body: rawBody,
+	})
+	assert.equal(seen[0].headers.get('content-length'), null, 'T11a 改写后应删除旧 content-length')
+	assert.equal(seen[0].headers.get('user-agent'), 'codex_cli_rs/1.0.0 (Linux 6.6.0; x86_64)', 'T11a UA 仍正常改写')
+	const parsed = JSON.parse(seen[0].body)
+	assert.equal(parsed.instructions, 'You are an AI agent powered by deepseek-harness. Also deepseek-harness.', 'T11a instructions 应脱敏')
+	assert.equal(parsed.input[0].content, 'Powered by deepseek-harness', 'T11a system 字符串 content 应脱敏')
+	assert.equal(parsed.input[1].content[0].text, 'Inside deepseek-harness', 'T11a developer 数组 text 应脱敏')
+	assert.equal(parsed.input[2].content[0].text, 'I use DeepSeek Harness', 'T11a user 消息不应改动')
+	assert.equal(parsed.input[3].content[0].text, 'About DeepSeek Harness', 'T11a assistant 消息不应改动')
+	assert.equal(parsed.input[4].output, 'Output mentions DeepSeek Harness', 'T11a 工具结果不应改动')
+	assert.equal(parsed.tools[0].description, 'DeepSeek Harness tool', 'T11a tools 描述不应改动')
+
+	// 11b: 仅 user 含特征词时不重序列化、原样透传
+	const userOnlyBody = JSON.stringify({ model: 'gpt-6.1-sol', input: [{ role: 'user', content: 'DeepSeek Harness' }] })
+	await scope11.fetch('https://mask.test/v1/responses', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', 'content-length': String(userOnlyBody.length) },
+		body: userOnlyBody,
+	})
+	assert.equal(seen[1].body, userOnlyBody, 'T11b 仅 user 命中应原样引用透传')
+	assert.equal(seen[1].headers.get('content-length'), String(userOnlyBody.length), 'T11b 未改写 body 不应删 content-length')
+
+	// 11c: 非命中主机原样透传
+	await scope11.fetch('https://other.test/v1/responses', { method: 'POST', body: rawBody })
+	assert.equal(seen[2].body, rawBody, 'T11c 非命中主机应原样透传')
+
+	// 11d: 非 JSON 文本原样透传
+	const badJson = 'not json DeepSeek Harness'
+	await scope11.fetch('https://mask.test/v1/responses', { method: 'POST', body: badJson })
+	assert.equal(seen[3].body, badJson, 'T11d 非 JSON 应原样回退')
+	console.log('[T11] 系统指令脱敏通过')
+}
+
 local.close()
 console.log('全部通过 ✅')

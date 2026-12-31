@@ -6,7 +6,9 @@
  *   - UA 形如 codex_cli_rs/<ver> 且版本 >= 1.0.0 才放行（0.99 被拒、1.0.0 起放行，无上限）；
  *   - deepseek-harness 的 UA 在拒绝名单内，即使带 originator: codex_cli_rs 也被拒；
  *   - 非编程客户端 UA（如 curl）配合 originator: codex_cli_rs 可过门禁；
- *   - /v1/chat/completions 已整站停用，只能走 Responses API。
+ *   - /v1/chat/completions 已整站停用，只能走 Responses API；
+ *   - 系统指令（instructions 及 input[] 内 system/developer 文本）含 DeepSeek Harness
+ *     等客户端特征词也会被 403 拒绝（user/assistant/tools/工具结果不受影响）。
  *
  * 为什么必须在 fetch 出口拦截：
  *   DSH 的 attribution 头（dsh-llm attributionHeaders）在 provider config headers
@@ -95,6 +97,69 @@ function requestHref(input: any) {
 	return undefined
 }
 
+/** 系统指令中会触发中转站 client_not_allowed 的产品特征词（无 g 标志，避免 lastIndex 污染）。 */
+const BLOCKED_CLIENT_TEST_RE = /deepseek\s+harness/i
+const BLOCKED_CLIENT_REPLACE_RE = /deepseek\s+harness/gi
+
+/** 替换单段系统指令文本；未命中时返回原引用以便判断是否发生变更。 */
+function sanitizeSystemText(text: string) {
+	if (!BLOCKED_CLIENT_TEST_RE.test(text)) return text
+	return text.replace(BLOCKED_CLIENT_REPLACE_RE, 'deepseek-harness')
+}
+
+/**
+ * 对命中主机的 JSON 字符串请求体做最小脱敏：
+ * 仅改写 instructions 与 input[] 中 role 为 system / developer 的文本，
+ * 绝不触碰 user / assistant / tools / function_call_output。
+ * 返回 { body, changed }；无命中、非 JSON 或任何异常均原样回退。
+ */
+function sanitizeRequestBody(rawBody: any) {
+	if (typeof rawBody !== 'string' || !BLOCKED_CLIENT_TEST_RE.test(rawBody)) {
+		return { body: rawBody, changed: false }
+	}
+	try {
+		const payload = JSON.parse(rawBody)
+		if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+			return { body: rawBody, changed: false }
+		}
+		let changed = false
+		if (typeof payload.instructions === 'string') {
+			const next = sanitizeSystemText(payload.instructions)
+			if (next !== payload.instructions) {
+				payload.instructions = next
+				changed = true
+			}
+		}
+		if (Array.isArray(payload.input)) {
+			for (const item of payload.input) {
+				if (item === null || typeof item !== 'object') continue
+				if (item.role !== 'system' && item.role !== 'developer') continue
+				if (typeof item.content === 'string') {
+					const next = sanitizeSystemText(item.content)
+					if (next !== item.content) {
+						item.content = next
+						changed = true
+					}
+				} else if (Array.isArray(item.content)) {
+					for (const part of item.content) {
+						if (part !== null && typeof part === 'object' && typeof part.text === 'string') {
+							const next = sanitizeSystemText(part.text)
+							if (next !== part.text) {
+								part.text = next
+								changed = true
+							}
+						}
+					}
+				}
+			}
+		}
+		if (!changed) return { body: rawBody, changed: false }
+		return { body: JSON.stringify(payload), changed: true }
+	} catch {
+		return { body: rawBody, changed: false }
+	}
+}
+
 /**
  * 给 scope.fetch 装上按主机改写的伪装层。
  * 首次安装：包装并记录 { enabled, byHost } 状态表；
@@ -148,6 +213,11 @@ function buildMasked(delegate: any, state: any) {
 						const headers = new Headers(base)
 						headers.set('user-agent', target.userAgent)
 						headers.set('originator', target.originator)
+						const sanitized = sanitizeRequestBody(init?.body)
+						if (sanitized.changed) {
+							headers.delete('content-length')
+							return Reflect.apply(delegate, this, [input, { ...init, headers, body: sanitized.body }])
+						}
 						return Reflect.apply(delegate, this, [input, { ...init, headers }])
 					}
 				}

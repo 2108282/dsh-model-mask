@@ -6,7 +6,9 @@
  *   - UA 形如 codex_cli_rs/<ver> 且版本 >= 1.0.0 才放行（0.99 被拒、1.0.0 起放行，无上限）；
  *   - deepseek-harness 的 UA 在拒绝名单内，即使带 originator: codex_cli_rs 也被拒；
  *   - 非编程客户端 UA（如 curl）配合 originator: codex_cli_rs 可过门禁；
- *   - /v1/chat/completions 已整站停用，只能走 Responses API。
+ *   - /v1/chat/completions 已整站停用，只能走 Responses API；
+ *   - 系统指令（instructions 及 input[] 内 system/developer 文本）含 DeepSeek Harness
+ *     等客户端特征词也会被 403 拒绝（user/assistant/tools/工具结果不受影响）。
  *
  * 为什么必须在 fetch 出口拦截：
  *   DSH 的 attribution 头（dsh-llm attributionHeaders）在 provider config headers
