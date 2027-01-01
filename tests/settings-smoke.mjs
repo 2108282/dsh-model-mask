@@ -93,7 +93,9 @@ const scope = { fetch: globalThis.fetch }
 		inject() {},
 	}
 	const out = apply(ctx, refs)
-	assert.equal(out.installed, true, 'T6 apply 应安装（globalThis）')
+	assert.equal(out, undefined, 'T6 apply 不得返回非 effect 对象（Cordis 0.4.1+ 约束）')
+	const installed = await body((u) => fetch(u))
+	assert.ok(installed.startsWith('ua=codex_cli_rs/1.0.0'), `T6 apply 应安装（globalThis）：${installed}`)
 
 	refs.targets.v = [{ host: '127.0.0.1', userAgent: 'custom/9.9' }]
 	listeners['loader/volatile-update'][0]()
@@ -131,7 +133,9 @@ const scope = { fetch: globalThis.fetch }
 /* ---------- T8：apply({}, {}) 兼容 ---------- */
 {
 	const out = apply({}, {})
-	assert.equal(out.reason, 'already-patched', 'T8 裸 ctx 不崩且幂等')
+	assert.equal(out, undefined, 'T8 apply 不得返回非 effect 对象（Cordis 0.4.1+ 约束）')
+	const check = installMask([])
+	assert.equal(check.reason, 'already-patched', 'T8 裸 ctx 不崩且幂等')
 	console.log('[T8] 旧调用形状兼容')
 }
 

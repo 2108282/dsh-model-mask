@@ -234,7 +234,7 @@ function buildMasked(delegate: any, state: any) {
 
 export function apply(ctx: any, config: any = {}) {
 	const sync = () => installMask(read(config, 'targets'), globalThis, { enabled: read(config, 'enabled', true) })
-	const result = sync()
+	sync()
 	/* volatile 卡片保存：Loader 原地提交引用后发 loader/volatile-update（不重挂），
 	   这里直接按最新引用值换表。ctx 可能是裸对象（测试直调 apply），故守卫。 */
 	if (typeof ctx?.on === 'function') ctx.on('loader/volatile-update', sync)
@@ -245,5 +245,4 @@ export function apply(ctx: any, config: any = {}) {
 			settingsCtx.effect(() => settingsCtx.settings.configure({ auto: false }, ctx.fiber))
 		})
 	}
-	return result
 }

@@ -98,28 +98,4 @@ export declare function installMask(targets: any, scope?: any, options?: any): {
     updated?: undefined;
     legacy?: undefined;
 };
-export declare function apply(ctx: any, config?: any): {
-    installed: boolean;
-    reason: string;
-    updated?: undefined;
-    hosts?: undefined;
-    legacy?: undefined;
-} | {
-    installed: boolean;
-    reason: string;
-    updated: boolean;
-    hosts: any[];
-    legacy?: undefined;
-} | {
-    installed: boolean;
-    legacy: boolean;
-    hosts: any[];
-    reason?: undefined;
-    updated?: undefined;
-} | {
-    installed: boolean;
-    hosts: any[];
-    reason?: undefined;
-    updated?: undefined;
-    legacy?: undefined;
-};
+export declare function apply(ctx: any, config?: any): void;
